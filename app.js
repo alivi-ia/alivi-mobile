@@ -1,5 +1,5 @@
 'use strict';
-const VERSION='3.11.1',KEY='alivi-mobile-notes-v1';
+const VERSION='3.11.2',KEY='alivi-mobile-notes-v1';
 const $=id=>document.getElementById(id);
 let uid="", notes=[];
 let communicationRows=[], communicationRequest=null, communicationLast=0;
@@ -487,8 +487,8 @@ async function authRequest(path,body,token){const r=await fetch(SB+'/auth/v1/'+p
 function saveSession(d){session=d;localStorage.setItem(SESSION,JSON.stringify(d))}
 async function getToken(){if(!session)return '';if(Number(session.expires_at||0)<Date.now()/1000+90){if(!refreshing)refreshing=(async()=>{const g=generation;try{const d=await authRequest('token?grant_type=refresh_token',{refresh_token:session.refresh_token});if(g!==generation)return '';saveSession(d);return d.access_token}catch(e){if(g===generation&&[400,401,403].includes(e.status))lock();throw e}finally{refreshing=null}})();return refreshing}return session.access_token}
 function readList(key){try{const v=JSON.parse(localStorage.getItem(key)||'[]');return Array.isArray(v)?v:[]}catch{return []}}
-function lock(){$('daily-summary').textContent='';invalidateMemoryCache();$('last-response-time').textContent='Nenhuma medição nesta sessão.';resetCommunications();aliviClearImage();setVoiceMode(false);generation++;noticeFilter='all';$('alerts-list').replaceChildren();$('notice-status').textContent='';$('memory-list').replaceChildren();$('memory-status').textContent='';$('memory-only').checked=false;session=null;uid='';resetManagement();resetAgenda();projects=[];associations=Object.create(null);activeProject='';clearSuggestion();$('suggest-memory').checked=false;localStorage.removeItem(SESSION);notes=[];messages=[];lastReply='';stopAudio();$('message').value='';$('title').value='';$('content').value='';$('feedback-list').replaceChildren();$('feedback-body').value='';aliviPrivacyReset();aliviProfile={userId:'',email:'',name:'',avatar:''};aliviProfileDraftAvatar='';if($('alivi-profile-dialog').open)$('alivi-profile-dialog').close();aliviRenderAccountProfile();$('main-app').hidden=true;$('auth-screen').hidden=false;$('auth-status').textContent='Entre na sua conta.';render();chatRender()}
-async function enter(){const token=await getToken();if(!token)throw Error('Entre na sua conta');const u=await authRequest('user',null,token);if(!u.id||!u.email_confirmed_at)throw Error('Confirme seu e-mail antes de entrar.');invalidateMemoryCache();uid=u.id;aliviPrivacyReset();aliviLoadAccountProfile(u);loadAgenda();loadManagement();loadProjects();notes=readList(KEY+':'+uid);messages=readList(CHATKEY+':'+uid);lastReply=[...visibleMessages()].reverse().find(m=>m.role==='assistant'&&!m.text.startsWith('Não consegui'))?.text||'';$('api-status').textContent='Conectado: '+u.email;$('auth-screen').hidden=true;$('main-app').hidden=false;$('chat-notice').textContent='ALIVI conectada. Pesquisa opcional.';render();chatRender();go('home');void loadCommunications(true);await syncChat(true);syncManagement();renderAlerts();if(new URLSearchParams(location.search).get('page')==='alerts'){go('alerts');history.replaceState(null,'',location.pathname)}}
+function lock(){pushStatus('Serviço remoto ainda não verificado.');$('daily-summary').textContent='';invalidateMemoryCache();$('last-response-time').textContent='Nenhuma medição nesta sessão.';resetCommunications();aliviClearImage();setVoiceMode(false);generation++;noticeFilter='all';$('alerts-list').replaceChildren();$('notice-status').textContent='';$('memory-list').replaceChildren();$('memory-status').textContent='';$('memory-only').checked=false;session=null;uid='';resetManagement();resetAgenda();projects=[];associations=Object.create(null);activeProject='';clearSuggestion();$('suggest-memory').checked=false;localStorage.removeItem(SESSION);notes=[];messages=[];lastReply='';stopAudio();$('message').value='';$('title').value='';$('content').value='';$('feedback-list').replaceChildren();$('feedback-body').value='';aliviPrivacyReset();aliviProfile={userId:'',email:'',name:'',avatar:''};aliviProfileDraftAvatar='';if($('alivi-profile-dialog').open)$('alivi-profile-dialog').close();aliviRenderAccountProfile();$('main-app').hidden=true;$('auth-screen').hidden=false;$('auth-status').textContent='Entre na sua conta.';render();chatRender()}
+async function enter(){const token=await getToken();if(!token)throw Error('Entre na sua conta');const u=await authRequest('user',null,token);if(!u.id||!u.email_confirmed_at)throw Error('Confirme seu e-mail antes de entrar.');invalidateMemoryCache();uid=u.id;aliviPrivacyReset();aliviLoadAccountProfile(u);loadAgenda();loadManagement();loadProjects();notes=readList(KEY+':'+uid);messages=readList(CHATKEY+':'+uid);lastReply=[...visibleMessages()].reverse().find(m=>m.role==='assistant'&&!m.text.startsWith('Não consegui'))?.text||'';$('api-status').textContent='Conectado: '+u.email;$('auth-screen').hidden=true;$('main-app').hidden=false;$('chat-notice').textContent='ALIVI conectada. Pesquisa opcional.';render();chatRender();go('home');void loadCommunications(true);void restoreRemotePush();await syncChat(true);syncManagement();renderAlerts();if(new URLSearchParams(location.search).get('page')==='alerts'){go('alerts');history.replaceState(null,'',location.pathname)}}
 async function login(signup){const email=$('email').value.trim(),password=$('password').value;if(!$('auth-form').reportValidity())return;$('login').disabled=$('signup').disabled=true;try{$('auth-status').textContent='Aguarde...';const d=await authRequest(signup?'signup?redirect_to='+encodeURIComponent('https://alivi-ia.github.io/alivi-mobile/'):'token?grant_type=password',{email,password});$('password').value='';if(signup&&!d.access_token){$('auth-status').textContent='Cadastro solicitado. Confirme o e-mail e depois entre com sua senha.';return}saveSession(d);await enter()}catch(e){$('auth-status').textContent=e.message}finally{$('login').disabled=$('signup').disabled=false}}
 $('auth-form').onsubmit=e=>{e.preventDefault();login(false)};$('signup').onclick=()=>login(true);
 async function restore(){sessionStorage.removeItem(TOKENKEY);if(location.hash.includes('access_token=')||location.hash.includes('error='))history.replaceState(null,'',location.pathname+location.search);try{session=JSON.parse(localStorage.getItem(SESSION)||'null');if(session)await enter();else $('auth-status').textContent='Entre na sua conta.'}catch(e){$('auth-status').textContent='Não foi possível restaurar a sessão: '+e.message}}
@@ -955,7 +955,7 @@ function startSpeechInput(automatic=false){
 $('mic').onclick=()=>startSpeechInput(false);
 $('repeat-voice').onclick=()=>{if(lastReply)say(lastReply,true);else voiceStatus('Ainda não há resposta para reproduzir.')};
 // Botão + configurado no módulo de imagem 3.10.12.
-$('clear-token').onclick=async()=>{const t=session?.access_token;try{await unregisterRemotePush()}catch{}lock();if(t)try{await fetch(SB+'/auth/v1/logout?scope=local',{method:'POST',headers:{apikey:PUB,Authorization:'Bearer '+t}})}catch{}};
+$('clear-token').onclick=async()=>{if(remotePushSigningOut)return;remotePushSigningOut=true;const button=$('clear-token');button.disabled=true;try{try{await queueRemotePush(ctx=>unregisterRemotePush(ctx,true))}catch{}const t=session?.access_token;lock();if(t)try{await fetch(SB+'/auth/v1/logout?scope=local',{method:'POST',headers:{apikey:PUB,Authorization:'Bearer '+t}})}catch{}}finally{remotePushSigningOut=false;button.disabled=false}};
 $('clear-chat').onclick=async()=>{if(!uid||busy||syncing||!confirm('Apagar conversas sincronizadas em todos os aparelhos?'))return;busy=true;try{await db('chat_messages','DELETE','user_id=eq.'+encodeURIComponent(uid));messages=[];associations=Object.create(null);saveProjects();lastReply='';chatSave();stopAudio()}catch(e){alert(e.message)}finally{busy=false}};chatRender();
 async function update(){go('settings');const st=$('updateStatus');st.textContent='Verificando atualização...';try{const response=await fetch('./version.json?check='+Date.now(),{cache:'no-store'});if(!response.ok)throw Error('Servidor indisponível');const v=await response.json();if(!v.version||typeof v.version!=='string')throw Error('Versão inválida');const reg=await navigator.serviceWorker?.getRegistration();if(reg){await reg.update();if(reg.waiting){st.textContent='Atualização encontrada. Aplicando...';reg.waiting.postMessage({type:'SKIP_WAITING'});setTimeout(()=>location.reload(),1200);return}}if(v.version!==VERSION){st.textContent='Versão '+v.version+' disponível. Reabrindo para carregar...';setTimeout(()=>location.reload(),1200)}else st.textContent='ALIVI atualizada: '+v.version+'.'}catch(e){st.textContent='Não foi possível verificar: '+e.message;st.classList.add('error')}}
 $('update').onclick=update;$('menu-update').onclick=update;render();if('serviceWorker'in navigator){navigator.serviceWorker.register('./sw.js').catch(()=>{})}navigator.serviceWorker?.addEventListener('controllerchange',()=>location.reload());
@@ -1265,6 +1265,30 @@ const FIREBASE_CONFIG={
 const FIREBASE_VAPID='BJoT1JuBVbPqjAzpVDBeoHJR8mJdiMJKg7IGdDPW_rXS2vXYDHeRdgvXC_NNjw5Uz_eAgG4CGDRR3qiMmsUr6kI';
 const FCM_URL=SB+'/functions/v1/alivi-fcm';
 let fcmModules=null, fcmMessaging=null, fcmForegroundListener=false;
+// 3.11.2 — consentimento por conta/aparelho, separado do token remoto.
+let remotePushQueue=Promise.resolve(), remotePushSigningOut=false, remotePushRestoreTask=null;
+const remotePushTokenKey=account=>'alivi-fcm-token:'+account;
+const remotePushConsentKey=account=>'alivi-fcm-consent-v1:'+account;
+function remotePushConsent(account){const value=localStorage.getItem(remotePushConsentKey(account));return value==='yes'||(value!=='no'&&!!localStorage.getItem(remotePushTokenKey(account)))}
+function remotePushCurrent(ctx){return !!ctx.account&&uid===ctx.account&&generation===ctx.g&&!!session}
+function requireRemotePushCurrent(ctx){if(!remotePushCurrent(ctx))throw Error('Sessão de notificações alterada. Entre novamente.')}
+function queueRemotePush(action){const ctx={account:uid,g:generation};const task=remotePushQueue.then(()=>{requireRemotePushCurrent(ctx);return action(ctx)});remotePushQueue=task.catch(()=>{});return task}
+async function restoreRemotePush(){
+ if(!uid||!session||remotePushSigningOut)return;
+ const ctx={account:uid,g:generation};
+ if(remotePushRestoreTask?.account===ctx.account&&remotePushRestoreTask?.g===ctx.g)return remotePushRestoreTask.task;
+ const task=queueRemotePush(async captured=>{
+  if(remotePushSigningOut)return;
+  if(!remotePushConsent(captured.account)){pushStatus('Ative os avisos pelo Firebase se desejar receber notificações com a ALIVI fechada.');return;}
+  if(!pushAvailable()||Notification.permission!=='granted'){pushStatus('Avisos remotos não sincronizados. Autorize ou reative o Firebase neste aparelho.');return;}
+  pushStatus('Conferindo cadastro remoto deste aparelho...');
+  const result=await registerRemotePush(captured,true);
+  if(remotePushCurrent(captured))pushStatus(result);
+ }).catch(e=>{if(remotePushCurrent(ctx))pushStatus('Não foi possível recuperar os avisos remotos: '+e.message+'. Tente Ativar avisos pelo Firebase.');});
+ remotePushRestoreTask={...ctx,task};
+ try{await task}finally{if(remotePushRestoreTask?.task===task)remotePushRestoreTask=null;}
+}
+window.addEventListener('online',()=>{void restoreRemotePush();});
 function pushStatus(t){const el=$('push-status');if(el)el.textContent=t}
 function pushAvailable(){return !!(window.isSecureContext&&'serviceWorker'in navigator&&'PushManager'in window&&'Notification'in window)}
 async function initFirebaseMessaging(){
@@ -1293,7 +1317,8 @@ async function initFirebaseMessaging(){
  return fcmMessaging;
 }
 async function fcmRegistration(){
- const reg=await navigator.serviceWorker.ready;
+ let timer;
+ const reg=await Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Serviço de notificações ainda não iniciou. Tente novamente.')),12000)})]).finally(()=>clearTimeout(timer));
  if(!reg?.pushManager)throw Error('Serviço de notificações indisponível neste aparelho.');
  return reg;
 }
@@ -1304,37 +1329,54 @@ async function syncRemoteQuiet(quiet){
   if(token)await db('alivi_fcm_tokens','PATCH','user_id=eq.'+encodeURIComponent(uid)+'&token=eq.'+encodeURIComponent(token),{quiet:!!quiet});
  }catch(e){pushStatus('Não foi possível sincronizar Não incomodar: '+e.message)}
 }
-async function registerRemotePush(){
- if(!uid)throw Error('Entre na sua conta ALIVI primeiro.');
+async function registerRemotePush(ctx,automatic=false){
+ requireRemotePushCurrent(ctx);
+ const account=ctx.account, oldToken=localStorage.getItem(remotePushTokenKey(account));
  if(!pushAvailable())throw Error('Web Push indisponível neste navegador.');
- const permission=await Notification.requestPermission();
+ if(automatic&&(!remotePushConsent(account)||Notification.permission!=='granted'))throw Error('Avisos não autorizados neste aparelho');
+ const permission=automatic?Notification.permission:await Notification.requestPermission();
+ requireRemotePushCurrent(ctx);
  if(permission!=='granted')throw Error('Permissão de notificações não concedida.');
  const reg=await fcmRegistration();
- // Migração: desvincular assinatura antiga, assinada com chave de outro provedor.
+ requireRemotePushCurrent(ctx);
+ // Migração antiga: nunca cancelar uma assinatura Firebase já conhecida.
  const existing=await reg.pushManager.getSubscription();
- if(existing&&localStorage.getItem('alivi-fcm-migrated')!=='yes'){
-  await existing.unsubscribe();
-  localStorage.setItem('alivi-fcm-migrated','yes');
- }
+ requireRemotePushCurrent(ctx);
+ if(existing&&!oldToken&&!remotePushConsent(account)&&localStorage.getItem('alivi-fcm-migrated')!=='yes')await existing.unsubscribe();
+ requireRemotePushCurrent(ctx);
+ localStorage.setItem('alivi-fcm-migrated','yes');
  const messaging=await initFirebaseMessaging();
+ requireRemotePushCurrent(ctx);
  const token=await fcmModules.msgMod.getToken(messaging,{vapidKey:FIREBASE_VAPID,serviceWorkerRegistration:reg});
+ requireRemotePushCurrent(ctx);
  if(!token)throw Error('O Firebase não retornou o token de notificações.');
- const account=uid;
+ const query='user_id=eq.'+encodeURIComponent(account)+'&token=eq.'+encodeURIComponent(token);
  await db('alivi_fcm_tokens','POST','on_conflict=user_id,token',{
   user_id:account,token,quiet:!!noticePrefs().quiet,enabled:true,updated_at:new Date().toISOString()
  },false,true);
- const rows=await db('alivi_fcm_tokens','GET','select=token&user_id=eq.'+encodeURIComponent(account)+'&token=eq.'+encodeURIComponent(token)+'&limit=1');
- if(!rows.length)throw Error('O cadastro do aparelho não foi confirmado no banco.');
- localStorage.setItem('alivi-fcm-token:'+account,token);
- const prefs=noticePrefs();prefs.auto=true;storeNotice(prefs);renderAlerts();
- return 'Avisos do Firebase ativados neste aparelho. Agora use Testar envio remoto.';
+ requireRemotePushCurrent(ctx);
+ const rows=await db('alivi_fcm_tokens','GET','select=token,enabled&'+query+'&limit=1');
+ requireRemotePushCurrent(ctx);
+ if(!rows.some(row=>row.token===token&&row.enabled===true))throw Error('O cadastro habilitado do aparelho não foi confirmado no banco.');
+ // Remove somente o token anterior deste mesmo aparelho/conta, se houve rotação.
+ if(oldToken&&oldToken!==token){
+  await db('alivi_fcm_tokens','DELETE','user_id=eq.'+encodeURIComponent(account)+'&token=eq.'+encodeURIComponent(oldToken));
+  requireRemotePushCurrent(ctx);
+ }
+ localStorage.setItem(remotePushTokenKey(account),token);
+ localStorage.setItem(remotePushConsentKey(account),'yes');
+ if(!automatic){const prefs=noticePrefs();prefs.auto=true;storeNotice(prefs);renderAlerts();}
+ return automatic?'Avisos do Firebase sincronizados e confirmados neste aparelho.':'Avisos do Firebase ativados neste aparelho. Agora use Testar envio remoto.';
 }
-async function unregisterRemotePush(){
- const account=uid;
- if(!account)return 'Entre na sua conta ALIVI.';
- const token=localStorage.getItem('alivi-fcm-token:'+account);
- if(token){await db('alivi_fcm_tokens','DELETE','user_id=eq.'+encodeURIComponent(account)+'&token=eq.'+encodeURIComponent(token));localStorage.removeItem('alivi-fcm-token:'+account)}
- try{const messaging=await initFirebaseMessaging();await fcmModules.msgMod.deleteToken(messaging)}catch(e){if(!token)throw e}
+async function unregisterRemotePush(ctx,preserveConsent=false){
+ requireRemotePushCurrent(ctx);
+ const account=ctx.account;
+ const token=localStorage.getItem(remotePushTokenKey(account));
+ // Sair protege a conta, mas não esquece a escolha de receber avisos após novo login.
+ if(preserveConsent){if(remotePushConsent(account))localStorage.setItem(remotePushConsentKey(account),'yes');}
+ else localStorage.setItem(remotePushConsentKey(account),'no');
+ if(token){await db('alivi_fcm_tokens','DELETE','user_id=eq.'+encodeURIComponent(account)+'&token=eq.'+encodeURIComponent(token));requireRemotePushCurrent(ctx);localStorage.removeItem(remotePushTokenKey(account))}
+ try{const messaging=await initFirebaseMessaging();requireRemotePushCurrent(ctx);await fcmModules.msgMod.deleteToken(messaging)}catch(e){if(!token)throw e}
  return 'Avisos remotos desativados neste aparelho.';
 }
 async function remotePushTest(){
@@ -1346,8 +1388,8 @@ async function remotePushTest(){
  if(!result.sent)throw Error(result.error||('Nenhum envio confirmado. Falhas: '+(result.failed??0)+'. Verifique as credenciais do Firebase no Supabase.'));
  return 'Firebase aceitou '+result.sent+' envio(s). Confira a barra do celular. A entrega ainda precisa ser verificada.';
 }
-$('push-enable').onclick=async()=>{const b=$('push-enable');b.disabled=true;pushStatus('Ativando o Firebase no aparelho...');try{pushStatus(await registerRemotePush())}catch(e){pushStatus('Não foi possível ativar: '+e.message)}finally{b.disabled=false}};
-$('push-disable').onclick=async()=>{const b=$('push-disable');b.disabled=true;try{pushStatus(await unregisterRemotePush())}catch(e){pushStatus('Não foi possível desativar: '+e.message)}finally{b.disabled=false}};
+$('push-enable').onclick=async()=>{if(remotePushSigningOut||!uid)return;const b=$('push-enable'),ctx={account:uid,g:generation};b.disabled=true;pushStatus('Ativando o Firebase no aparelho...');try{const result=await queueRemotePush(c=>registerRemotePush(c));if(remotePushCurrent(ctx))pushStatus(result)}catch(e){if(remotePushCurrent(ctx))pushStatus('Não foi possível ativar: '+e.message)}finally{b.disabled=false}};
+$('push-disable').onclick=async()=>{if(remotePushSigningOut||!uid)return;const b=$('push-disable'),ctx={account:uid,g:generation};b.disabled=true;try{const result=await queueRemotePush(c=>unregisterRemotePush(c));if(remotePushCurrent(ctx))pushStatus(result)}catch(e){if(remotePushCurrent(ctx))pushStatus('Não foi possível desativar: '+e.message)}finally{b.disabled=false}};
 $('push-test').onclick=async()=>{const b=$('push-test');b.disabled=true;pushStatus('Solicitando teste ao Firebase...');try{pushStatus(await remotePushTest())}catch(e){pushStatus('Teste remoto falhou: '+e.message)}finally{b.disabled=false}};
 
 // 3.10.13 — Comunicados internos publicados pela CONTROL. Não exigem Firebase.
